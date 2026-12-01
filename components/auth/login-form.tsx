@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Mail } from "lucide-react"
 import { loginAction } from "@/lib/actions/auth"
 import { useT } from "@/lib/auth/i18n"
+import { TurnstileField } from "@/components/security/TurnstileField"
 import {
   AuthAlert,
   AuthDivider,
@@ -23,7 +24,6 @@ export function LoginForm({
   next = null,
 }: {
   initialError?: LoginInitialError
-  /** where to go after signing in (an in-app path; the proxy sets it) */
   next?: string | null
 }) {
   const t = useT()
@@ -35,26 +35,35 @@ export function LoginForm({
         : null
   )
   const [loading, setLoading] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaReset, setCaptchaReset] = useState(0)
+  const exigeCaptcha = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim())
 
   async function handleSubmit(formData: FormData) {
+    if (exigeCaptcha && !captchaToken) {
+      setError("Completa la verificación anti-bot antes de continuar.")
+      return
+    }
     setLoading(true)
     setError(null)
     if (next) formData.set("next", next)
-    // A shared design link (#docz=…) survives the redirect to /login; carry it on to the editor.
     formData.set("hash", window.location.hash)
+    if (captchaToken) formData.set("captchaToken", captchaToken)
 
     const result = await loginAction(formData)
 
     if (result?.error) {
       setError(result.error)
+      setCaptchaToken(null)
+      setCaptchaReset((n) => n + 1)
       setLoading(false)
     }
   }
 
   return (
-    <>
-      <BrandLockup />
-      <AuthHeading title={t("auth.login.title")} />
+    <div data-login="">
+      <BrandLockup collapsible />
+      <AuthHeading title={t("auth.login.title")} subtitle={t("auth.login.subtitle")} />
       <form action={handleSubmit} className={styles.form}>
         {error && <AuthAlert>{error}</AuthAlert>}
         <TextField
@@ -91,7 +100,13 @@ export function LoginForm({
             {t("auth.login.forgot")}
           </Link>
         </div>
-        <PrimaryButton loading={loading} withArrow>
+        <TurnstileField
+          action="login"
+          onToken={setCaptchaToken}
+          resetSignal={captchaReset}
+          className="flex justify-center"
+        />
+        <PrimaryButton loading={loading} withArrow disabled={exigeCaptcha && !captchaToken}>
           {loading ? t("auth.login.submitting") : t("auth.login.submit")}
         </PrimaryButton>
         <AuthDivider>
@@ -101,6 +116,6 @@ export function LoginForm({
           </Link>
         </AuthDivider>
       </form>
-    </>
+    </div>
   )
 }

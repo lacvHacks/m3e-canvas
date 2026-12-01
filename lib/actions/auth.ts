@@ -26,6 +26,13 @@ async function authError(message: string): Promise<AuthResult> {
   return { error: translateError(message) }
 }
 
+function captchaFromForm(formData: FormData): string | undefined {
+  const raw = formData.get("captchaToken")
+  if (typeof raw !== "string") return undefined
+  const token = raw.trim()
+  return token.length > 0 ? token : undefined
+}
+
 export async function loginAction(formData: FormData): Promise<AuthResult> {
   let supabase
   try {
@@ -35,8 +42,13 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
   }
   const email = formData.get("email") as string
   const password = formData.get("password") as string
+  const captchaToken = captchaFromForm(formData)
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+    options: captchaToken ? { captchaToken } : undefined,
+  })
 
   if (error) {
     return authError(error.message)
@@ -56,6 +68,7 @@ export async function signupAction(formData: FormData): Promise<AuthResult> {
   const email = formData.get("email") as string
   const password = formData.get("password") as string
   const fullName = (formData.get("full_name") ?? formData.get("fullName")) as string
+  const captchaToken = captchaFromForm(formData)
 
   const { error } = await supabase.auth.signUp({
     email,
@@ -63,6 +76,7 @@ export async function signupAction(formData: FormData): Promise<AuthResult> {
     options: {
       data: { full_name: fullName },
       emailRedirectTo: `${await siteUrl()}/auth/callback?next=/app`,
+      ...(captchaToken ? { captchaToken } : {}),
     },
   })
 
@@ -81,9 +95,11 @@ export async function forgotPasswordAction(formData: FormData): Promise<AuthResu
     return authError(e instanceof Error ? e.message : "")
   }
   const email = formData.get("email") as string
+  const captchaToken = captchaFromForm(formData)
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${await siteUrl()}/auth/callback?next=/reset-password`,
+    ...(captchaToken ? { captchaToken } : {}),
   })
 
   if (error) {

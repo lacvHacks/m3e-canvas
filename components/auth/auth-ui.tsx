@@ -147,13 +147,15 @@ export function PrimaryButton({
   children,
   loading,
   withArrow = false,
+  disabled = false,
 }: {
   children: ReactNode
   loading?: boolean
   withArrow?: boolean
+  disabled?: boolean
 }) {
   return (
-    <button type="submit" className={styles.submit} disabled={loading}>
+    <button type="submit" className={styles.submit} disabled={loading || disabled}>
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
       <span>{children}</span>
       {withArrow && !loading ? <ArrowRight className={styles.arrow} /> : null}
