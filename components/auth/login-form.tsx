@@ -62,8 +62,8 @@ export function LoginForm({
 
   return (
     <div data-login="">
-      <BrandLockup collapsible />
-      <AuthHeading title={t("auth.login.title")} subtitle={t("auth.login.subtitle")} />
+      <BrandLockup />
+      <AuthHeading title={t("auth.login.title")} />
       <form action={handleSubmit} className={styles.form}>
         {error && <AuthAlert>{error}</AuthAlert>}
         <TextField
